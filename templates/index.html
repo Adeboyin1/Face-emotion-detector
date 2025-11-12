@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emotion AI</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0f0f18;
+            --card: rgba(255, 255, 255, 0.06);
+            --text: #ffffff;
+            --text-light: #b0b0b0;
+            --primary: #6366f1;
+            --success: #10b981;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+        .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+
+        header { text-align: center; padding: 3rem 0 2rem; }
+        h1 { font-size: 3.8rem; font-weight: 800; background: linear-gradient(90deg, #818cf8, #c084fc); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .subtitle { font-size: 1.25rem; color: var(--text-light); margin-top: 1rem; }
+
+        .tabs { display: flex; justify-content: center; gap: 1rem; margin: 2rem 0; flex-wrap: wrap; }
+        .tab { padding: 1rem 2.8rem; background: var(--card); border: 1.5px solid var(--border); border-radius: 50px; cursor: pointer; font-weight: 600; transition: all 0.4s ease; backdrop-filter: blur(12px); }
+        .tab.active { background: var(--primary); border-color: transparent; color: white; transform: translateY(-4px); box-shadow: 0 15px 35px rgba(99, 102, 241, 0.25); }
+
+        #permanentResult { margin: 2rem 0; display: none; }
+        .result-card {
+            text-align: center; padding: 3.5rem 2rem; background: linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(99, 102, 241, 0.15));
+            border: 1.5px solid rgba(16, 185, 129, 0.3); border-radius: 32px; backdrop-filter: blur(16px);
+        }
+        .emotion-emoji { font-size: 7rem; margin: 1rem 0; }
+        .emotion-name { font-size: 3rem; font-weight: 700; margin: 1rem 0; }
+        .confidence { font-size: 1.6rem; color: var(--success); font-weight: 600; }
+        .result-time { font-size: 1rem; color: var(--text-light); margin-top: 1rem; }
+
+        .card { background: var(--card); backdrop-filter: blur(16px); border-radius: 28px; padding: 2.8rem; margin-bottom: 2rem; border: 1px solid var(--border); transition: all 0.4s ease; }
+        .card:hover { transform: translateY(-12px); }
+
+        .upload-zone { border: 2.5px dashed var(--border); border-radius: 28px; padding: 5rem 2rem; text-align: center; cursor: pointer; transition: all 0.4s; }
+        .upload-zone:hover { border-color: var(--primary); background: rgba(99, 102, 241, 0.08); }
+
+        #previewArea { display: none; margin-top: 2rem; text-align: center; }
+        #previewImg { max-height: 420px; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+
+        .webcam-box { height: 540px; border-radius: 28px; overflow: hidden; background: #000; position: relative; box-shadow: 0 25px 50px rgba(0,0,0,0.4); }
+        #webcam, #captured { width: 100%; height: 100%; object-fit: cover; }
+        #captured { display: none; }
+
+        .btn { padding: 1.1rem 2.8rem; border: none; border-radius: 50px; font-size: 1.1rem; font-weight: 600; cursor: pointer; transition: all 0.3s; margin: 0.6rem; }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: #ef4444; color: white; }
+        .btn:hover { transform: translateY(-4px); box-shadow: 0 15px 30px rgba(0,0,0,0.25); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; background: rgba(255,255,255,0.04); border-radius: 20px; overflow: hidden; }
+        th { background: rgba(99, 102, 241, 0.2); padding: 1.4rem; font-weight: 600; }
+        td { padding: 1.4rem; text-align: center; border-bottom: 1px solid var(--border); }
+
+        footer { text-align: center; margin: 6rem 0 3rem; color: var(--text-light); font-size: 0.95rem; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Emotion AI</h1>
+            <p class="subtitle">Real-time facial emotion recognition powered by deep learning</p>
+        </header>
+
+        <!-- PERMANENT RESULT -->
+        <div id="permanentResult">
+            <div class="card result-card">
+                <div class="emotion-emoji" id="lastEmoji"></div>
+                <div class="emotion-name" id="lastEmotion"></div>
+                <div class="confidence" id="lastConfidence"></div>
+                <div class="result-time" id="lastTime"></div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <div class="tab active" onclick="openTab('upload')">Upload Photo</div>
+            <div class="tab" onclick="openTab('camera')">Live Camera</div>
+            <div class="tab" onclick="openTab('history')">History</div>
+        </div>
+
+        <!-- Upload Tab -->
+        <div id="upload" class="tab-content active">
+            <div class="card">
+                <h2 style="text-align:center; margin-bottom:2rem; font-size:2rem;">Upload Image</h2>
+                <form action="/upload" method="post" enctype="multipart/form-data" id="uploadForm">
+                    <div class="upload-zone" id="dropZone">
+                        <input type="file" name="image" accept="image/*" id="fileInput" required style="display:none;">
+                        <i class="fas fa-cloud-upload-alt" id="uploadIcon" style="font-size:4.5rem; opacity:0.4; margin-bottom:1rem;"></i>
+                        <p id="uploadText" style="font-size:1.3rem; margin:1.5rem 0;">Drop your photo here or click to browse</p>
+                    </div>
+
+                    <div id="previewArea">
+                        <img id="previewImg" src="" alt="Preview">
+                        <p style="margin:1.5rem 0; color:var(--text-light);" id="fileNameDisplay"></p>
+                        <button type="submit" class="btn btn-success">Analyze Emotion</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Camera Tab -->
+        <div id="camera" class="tab-content">
+            <div class="card">
+                <h2 style="text-align:center; margin-bottom:2rem; font-size:2rem;">Live Camera</h2>
+                <div class="webcam-box">
+                    <video id="webcam" autoplay playsinline></video>
+                    <img id="captured" src="" alt="Captured">
+                    <div id="placeholder" style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; flex-direction:column; color:#666;">
+                        <i class="fas fa-camera" style="font-size:4.5rem;"></i>
+                        <p style="margin-top:1.5rem; font-size:1.4rem;">Camera is off</p>
+                    </div>
+                </div>
+                <div style="text-align:center; margin-top:2rem;">
+                    <button class="btn btn-primary" onclick="startCam()">Start Camera</button>
+                    <button class="btn btn-success" onclick="captureAndDetect()" id="captureBtn" style="display:none;">Capture & Detect</button>
+                    <button class="btn btn-danger" onclick="stopCam()">Stop Camera</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Tab -->
+        <div id="history" class="tab-content">
+            <div class="card">
+                <h2 style="margin-bottom:2rem; font-size:2rem;">Detection History</h2>
+                {% if history %}
+                <table>
+                    <thead><tr><th>Emotion</th><th>Confidence</th><th>Time</th></tr></thead>
+                    <tbody>
+                        {% for emo, conf, time in history %}
+                        <tr>
+                            <td><strong>{{ emo }}</strong></td>
+                            <td><span style="color:var(--success);">{{ conf }}%</span></td>
+                            <td style="color:var(--text-light);">{{ time }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <p style="text-align:center; padding:4rem; color:var(--text-light); font-size:1.2rem;">No detections yet</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <footer>Emotion AI • Powered by TensorFlow & OpenCV</footer>
+    </div>
+
+    <script>
+        const emojis = {
+            Happy: 'Very happy', Sad: 'Crying face', Angry: 'Enraged face',
+            Surprise: 'Astonished face', Fear: 'Fearful face', Disgust: 'Face vomiting', Neutral: 'Neutral face'
+        };
+
+        function showPermanentResult(emotion, confidence) {
+            const now = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+            document.getElementById('lastEmoji').textContent = emojis[emotion] || 'Neutral face';
+            document.getElementById('lastEmotion').textContent = emotion;
+            document.getElementById('lastConfidence').textContent = confidence + " Confidence";
+            document.getElementById('lastTime').textContent = "Detected at " + now;
+            document.getElementById('permanentResult').style.display = 'block';
+            document.getElementById('permanentResult').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Upload Preview
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const previewArea = document.getElementById('previewArea');
+        const previewImg = document.getElementById('previewImg');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        fileInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    previewImg.src = e.target.result;
+                    fileNameDisplay.textContent = file.name;
+                    previewArea.style.display = 'block';
+                    dropZone.style.display = 'none';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Camera
+        let stream = null;
+        const video = document.getElementById('webcam');
+        const captured = document.getElementById('captured');
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+
+        function openTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(t => t.style.display = 'none');
+            document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+            document.getElementById(tabName).style.display = 'block';
+            document.querySelector(`.tab[onclick="openTab('${tabName}')"]`).classList.add('active');
+        }
+
+        async function startCam() {
+            stopCam();
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+                video.srcObject = stream;
+                video.style.display = 'block';
+                captured.style.display = 'none';
+                document.getElementById('placeholder').style.display = 'none';
+                document.getElementById('captureBtn').style.display = 'inline-block';
+            } catch (err) {
+                alert("Camera access denied or unavailable");
+            }
+        }
+
+        function captureAndDetect() {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+
+            captured.src = dataUrl;
+            video.style.display = 'none';
+            captured.style.display = 'block';
+            document.getElementById('captureBtn').textContent = "Analyzing...";
+            document.getElementById('captureBtn').disabled = true;
+
+            fetch('/upload_capture', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ image: dataUrl })
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (data.result) {
+                    showPermanentResult(data.result, data.confidence);
+                } else {
+                    alert(data.error || "No face detected");
+                }
+                document.getElementById('captureBtn').textContent = "Capture & Detect";
+                document.getElementById('captureBtn').disabled = false;
+            })
+            .catch(() => {
+                alert("Detection failed");
+                stopCam();
+            });
+        }
+
+        function stopCam() {
+            if (stream) stream.getTracks().forEach(t => t.stop());
+            video.srcObject = null;
+            video.style.display = 'none';
+            captured.style.display = 'none';
+            document.getElementById('placeholder').style.display = 'flex';
+            document.getElementById('captureBtn').style.display = 'none';
+            document.getElementById('captureBtn').textContent = "Capture & Detect";
+            document.getElementById('captureBtn').disabled = false;
+        }
+
+        // Show result from uploaded image (after Flask reload)
+        {% if result %}
+            showPermanentResult("{{ result }}", "{{ confidence }}");
+        {% endif %}
+    </script>
+</body>
+</html>
